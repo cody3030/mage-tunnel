@@ -6,7 +6,7 @@
 ## SavedVariables: MageTunnelDB
 
 # Note: Verify your WoW Forever client Interface number in-game with:
-#   /run print((select(4, GetBuildInfo())))
+#   /dump select(4, GetBuildInfo())
 # and update the "## Interface:" line above if a newer patch has been released.
 
 Core.lua
