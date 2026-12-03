@@ -1,11 +1,11 @@
 -- luacheck: no self
 -- luacheck: globals MageTunnelDB SlashCmdList SLASH_MAGETUNNEL1 SLASH_MAGETUNNEL2
--- luacheck: read globals BackdropTemplateMixin C_ChatInfo C_ClassColor C_Container C_Item C_PartyInfo
+-- luacheck: read globals BackdropTemplateMixin C_ChatInfo C_ClassColor C_Container C_Item C_PartyInfo C_UnitAuras
 -- luacheck: read globals ChatFrame_OpenChat CreateFrame DEFAULT_CHAT_FRAME GetItemCount GetItemIcon GetItemInfo
 -- luacheck: read globals GetNormalizedRealmName GetNumGroupMembers GetRealZoneText GetRealmName GetSubZoneText
 -- luacheck: read globals GetZoneText InCombatLockdown InviteUnit IsInGroup IsInRaid LeaveParty PlaySound
 -- luacheck: read globals RAID_CLASS_COLORS RegisterAddonMessagePrefix SOUNDKIT SendAddonMessage
--- luacheck: read globals UnitClass UnitExists UnitIsGroupLeader UnitName time
+-- luacheck: read globals UnitBuff UnitClass UnitExists UnitIsGroupLeader UnitName time
 
 local ADDON_NAME, ns = ...
 
@@ -16,6 +16,7 @@ ns.ADDON_NAME = ADDON_NAME
 ns.VERSION = "1.0.0"
 ns.SCROLL_ITEM_ID = 213548
 ns.SCROLL_ITEM_NAME = "Scroll of Liminal Passage"
+ns.SLEEPING_BAG_AURA_ID = 1331671 -- Cozy Sleeping Bag active "Resting" aura (ineligible for Scroll)
 ns.CHANNEL_NAME = "MageTunnel"
 ns.ADDON_PREFIX = "MAGETUNNEL"
 ns.PROTOCOL_VERSION = 1
@@ -157,6 +158,39 @@ function Compat.CreateBackdropFrame(frameType, name, parent, extraTemplates)
         end
     end
     return CreateFrame(frameType, name, parent, templates)
+end
+
+function Compat.HasSleepingBagAura()
+    local targetId = ns.SLEEPING_BAG_AURA_ID
+    if C_UnitAuras then
+        if C_UnitAuras.GetPlayerAuraBySpellID then
+            return C_UnitAuras.GetPlayerAuraBySpellID(targetId) ~= nil
+        end
+        if C_UnitAuras.GetAuraDataByIndex then
+            for i = 1, 40 do
+                local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+                if not aura then
+                    break
+                end
+                if aura.spellId == targetId then
+                    return true
+                end
+            end
+            return false
+        end
+    end
+    if UnitBuff then
+        for i = 1, 40 do
+            local name, _, _, _, _, _, _, _, _, spellId = UnitBuff("player", i)
+            if not name then
+                break
+            end
+            if spellId == targetId then
+                return true
+            end
+        end
+    end
+    return false
 end
 
 function Compat.GetClassColor(classToken)
@@ -522,6 +556,17 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             end
             ns:Fire("STATE_CHANGED")
         end
+    elseif event == "UNIT_AURA" then
+        local unit = ...
+        if unit == "player" and ns.State then
+            local changed = ns.State:RefreshLocalPlayer()
+            if changed then
+                if ns.Comms then
+                    ns.Comms:BroadcastHeartbeat(false)
+                end
+                ns:Fire("STATE_CHANGED")
+            end
+        end
     elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
         if ns.State then
             ns.State:RefreshLocalPlayer()
@@ -575,3 +620,8 @@ eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:RegisterEvent("CHANNEL_UI_UPDATE")
 eventFrame:RegisterEvent("ADDON_ACTION_BLOCKED")
 eventFrame:RegisterEvent("PLAYER_LOGOUT")
+if eventFrame.RegisterUnitEvent then
+    eventFrame:RegisterUnitEvent("UNIT_AURA", "player")
+else
+    eventFrame:RegisterEvent("UNIT_AURA")
+end

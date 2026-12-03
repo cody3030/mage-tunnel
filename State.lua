@@ -15,6 +15,7 @@ State.localPlayer = {
     zone = "Unknown",
     subzone = "",
     isResting = false,
+    inSleepingBag = false,
     inCombat = false,
     isHosting = false,
     autoInvite = false,
@@ -46,11 +47,15 @@ function State:RefreshLocalPlayer()
     local prevZone = lp.zone
     local prevSubzone = lp.subzone
     local prevResting = lp.isResting
+    local prevSleepingBag = lp.inSleepingBag
     local prevCombat = lp.inCombat
     local prevHosting = lp.isHosting
 
     local zone, subzone = Compat.GetPlayerLocation()
-    local resting = (IsResting and IsResting()) and true or false
+    local rawResting = (IsResting and IsResting()) and true or false
+    local inSleepingBag = Compat.HasSleepingBagAura and Compat.HasSleepingBagAura() or false
+    -- Cozy Sleeping Bag (aura 1331671) grants IsResting() but does NOT qualify for Scroll of Liminal Passage
+    local resting = rawResting and (not inSleepingBag)
     local inCombat = (InCombatLockdown and InCombatLockdown()) and true or false
     local level = (UnitLevel and UnitLevel("player")) or lp.level or 1
 
@@ -61,6 +66,7 @@ function State:RefreshLocalPlayer()
     lp.zone = zone
     lp.subzone = subzone
     lp.isResting = resting
+    lp.inSleepingBag = inSleepingBag
     lp.inCombat = inCombat
     lp.scrollCount = Compat.GetItemCount(ns.SCROLL_ITEM_ID)
 
@@ -95,6 +101,7 @@ function State:RefreshLocalPlayer()
     return (prevZone ~= lp.zone)
         or (prevSubzone ~= lp.subzone)
         or (prevResting ~= lp.isResting)
+        or (prevSleepingBag ~= lp.inSleepingBag)
         or (prevCombat ~= lp.inCombat)
         or (prevHosting ~= lp.isHosting)
 end

@@ -23,8 +23,10 @@ read_globals = {
     "C_Item",
     "C_Container",
     "C_ClassColor",
+    "C_UnitAuras",
 
     -- Unit, Location & Combat APIs
+    "UnitBuff",
     "UnitClass",
     "UnitName",
     "UnitExists",

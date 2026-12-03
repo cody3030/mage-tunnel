@@ -343,6 +343,10 @@ function UI:BuildHeaderBar(parent)
         if (lp.scrollCount or 0) <= 0 then
             return "You do not have any Scroll of Liminal Passage (ID 213548) in your bags.", 1.0, 0.65, 0.30
         end
+        if lp.inSleepingBag then
+            return "Cozy Sleeping Bag does not count for Scroll of Liminal Passage. "
+                .. "Rest inside an inn or capital city to teleport.", 1.0, 0.78, 0.30
+        end
         if not lp.isResting then
             return "You must be resting in an inn or city "
                 .. "(and grouped with a resting party member) to teleport.", 1.0, 0.78, 0.30
@@ -1325,7 +1329,14 @@ function UI:RefreshSessionBanner()
     self.sessionBanner.info:SetText("Active Port Offer from |cff3fc7eb" .. session.hostShortName .. "|r — " .. hostLoc)
 
     local partyBadge = session.inParty and "|cff44ff44In Party|r" or "|cffffcc44Accept Party Invite|r"
-    local restBadge = lp.isResting and "|cff44ff44You: Resting|r" or "|cffff5555You: Not Resting|r"
+    local restBadge
+    if lp.isResting then
+        restBadge = "|cff44ff44You: Resting|r"
+    elseif lp.inSleepingBag then
+        restBadge = "|cffffcc44You: Sleeping Bag|r"
+    else
+        restBadge = "|cffff5555You: Not Resting|r"
+    end
     local hostRestBadge = session.hostResting and "|cff44ff44Host: Resting|r" or "|cffffcc44Host: Check Resting|r"
     self.sessionBanner.subInfo:SetText(partyBadge .. "  •  " .. restBadge .. "  •  " .. hostRestBadge)
 
@@ -1348,6 +1359,8 @@ function UI:RefreshHeader()
 
     if lp.isResting then
         self.header.restBadge:SetText("|cff44ff44[Resting]|r")
+    elseif lp.inSleepingBag then
+        self.header.restBadge:SetText("|cffffcc44[Sleeping Bag]|r")
     else
         self.header.restBadge:SetText("|cffff5555[Not Resting]|r")
     end
@@ -1368,6 +1381,11 @@ function UI:RefreshHeader()
     if lp.isHosting and lp.inCombat then
         self.header.warnText:SetText(
             "|cffff6644Hosting paused while in combat — automatically resumes when combat ends.|r"
+        )
+    elseif lp.isHosting and lp.inSleepingBag then
+        self.header.warnText:SetText(
+            "|cffffcc44Warning: Cozy Sleeping Bag does not count for Scroll of Liminal Passage. "
+                .. "Rest in an inn or capital city.|r"
         )
     elseif lp.isHosting and not lp.isResting then
         self.header.warnText:SetText(

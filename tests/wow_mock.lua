@@ -140,6 +140,10 @@ local function CreateWidget(frameType, name, parent, templates, state)
         self._events[ev] = true
         table.insert(state.eventFrames, self)
     end
+    function w:RegisterUnitEvent(ev, unit)
+        self._events[ev] = unit or true
+        table.insert(state.eventFrames, self)
+    end
     function w:UnregisterEvent(ev) self._events[ev] = nil end
     function w:CreateFontString()
         return CreateWidget("FontString", nil, self, nil, state)
@@ -190,6 +194,7 @@ function MockWoW.new(opts)
         groupMembers = opts.groupMembers or 0,
         isGroupLeader = (opts.isGroupLeader ~= nil) and opts.isGroupLeader or true,
         partyUnits = opts.partyUnits or {},
+        auras = opts.auras or {},
         channels = {},
         hiddenChannels = {},
         registeredPrefixes = {},
@@ -324,6 +329,23 @@ function MockWoW.new(opts)
         end,
         GetItemIconByID = function()
             return 134939
+        end,
+    }
+
+    env.C_UnitAuras = {
+        GetPlayerAuraBySpellID = function(spellId)
+            for i = 1, #state.auras do
+                if state.auras[i].spellId == spellId then
+                    return state.auras[i]
+                end
+            end
+            return nil
+        end,
+        GetAuraDataByIndex = function(unit, index)
+            if unit ~= "player" then
+                return nil
+            end
+            return state.auras[index]
         end,
     }
 

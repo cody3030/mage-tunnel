@@ -400,6 +400,74 @@ test("Minimap clicks and slash commands toggle window and Host Mode", function()
     assertTrue(ns.State.localPlayer.autoInvite, "/mtunnel autoinvite toggles Auto-Invite on")
 end)
 
+-------------------------------------------------------------------------------
+-- 8. Cozy Sleeping Bag (Aura 1331671) vs Inn / Capital City Resting
+-------------------------------------------------------------------------------
+test("Cozy Sleeping Bag aura 1331671 is excluded from Scroll rest while Well-Rested 429959 is allowed", function()
+    local host = MockWoW.new({
+        name = "Rexxar",
+        classToken = "HUNTER",
+        zone = "Feralas",
+        subzone = "Dire Maul Road",
+        isResting = false,
+    })
+    local mage = MockWoW.new({
+        name = "Jaina",
+        classToken = "MAGE",
+        isResting = true,
+    })
+
+    local hostNS = host:loadAddon(".")
+    local mageNS = mage:loadAddon(".")
+
+    -- Enable autoHostWhenResting to ensure sleeping bag does NOT auto-trigger Host Mode
+    hostNS.db.autoHostWhenResting = true
+
+    -- Lie down in Cozy Sleeping Bag: IsResting() becomes true, aura 1331671 "Resting" appears
+    host.state.isResting = true
+    host.state.auras = {
+        { spellId = 1331671, name = "Resting" },
+        { spellId = 429959, name = "Well-Rested" },
+    }
+    host:fireEvent("UNIT_AURA", "player")
+    host:fireEvent("PLAYER_UPDATE_RESTING")
+
+    assertTrue(hostNS.State.localPlayer.inSleepingBag, "Detected Cozy Sleeping Bag aura 1331671")
+    assertFalse(hostNS.State.localPlayer.isResting, "Sleeping bag does not count as eligible rest")
+    assertFalse(hostNS.State.localPlayer.isHosting, "Sleeping bag does not trigger autoHostWhenResting")
+    assertTrue(
+        string.find(hostNS.UI.header.restBadge:GetText(), "Sleeping Bag", 1, true) ~= nil,
+        "UI shows Sleeping Bag badge"
+    )
+
+    -- Even if Host Mode + Auto-Invite are manually enabled, sleeping bag host is NOT ready and does NOT auto-invite
+    hostNS.State:SetHosting(true)
+    hostNS.State:SetAutoInvite(true)
+    assertFalse(hostNS.State:IsHostReady(hostNS.State.localPlayer), "Sleeping bag host is not Ready")
+
+    mageNS.Comms:SendPortRequest("Rexxar-ForeverRealm", "")
+    mage:advanceTime(1)
+    MockWoW.deliverMessages({ mage, host })
+    assertEq(#host.state.invitedUnits, 0, "Auto-invite does not fire while resting in Cozy Sleeping Bag")
+
+    -- Stand up and walk into an inn: aura 1331671 drops, lingering 429959 Well-Rested stays, IsResting() is true
+    host.state.zone = "Feralas"
+    host.state.subzone = "Camp Mojache"
+    host.state.isResting = true
+    host.state.auras = {
+        { spellId = 429959, name = "Well-Rested" },
+    }
+    host:fireEvent("UNIT_AURA", "player")
+
+    assertFalse(hostNS.State.localPlayer.inSleepingBag, "No longer in Cozy Sleeping Bag")
+    assertTrue(hostNS.State.localPlayer.isResting, "Inn rest counts even with lingering Well-Rested 429959 buff")
+    assertTrue(hostNS.State:IsHostReady(hostNS.State.localPlayer), "Host is now Ready inside inn")
+    assertTrue(
+        string.find(hostNS.UI.header.restBadge:GetText(), "[Resting]", 1, true) ~= nil,
+        "UI shows [Resting] badge inside inn"
+    )
+end)
+
 print(string.format("\nSummary: %d passed, %d failed.", passed, failed))
 if failed > 0 then
     os.exit(1)

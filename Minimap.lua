@@ -97,9 +97,16 @@ function MinimapBtn:Init()
         GameTooltip:AddLine(" ")
 
         if lp then
-            local hostStatus = lp.isHosting
-                and (lp.isResting and "|cff44ff44Hosting (Ready)|r" or "|cffffcc44Hosting (Not Resting)|r")
-                or "|cffaaaaaaHost Mode: OFF|r"
+            local hostStatus
+            if not lp.isHosting then
+                hostStatus = "|cffaaaaaaHost Mode: OFF|r"
+            elseif lp.isResting then
+                hostStatus = "|cff44ff44Hosting (Ready)|r"
+            elseif lp.inSleepingBag then
+                hostStatus = "|cffffcc44Hosting (Sleeping Bag — Ineligible)|r"
+            else
+                hostStatus = "|cffffcc44Hosting (Not Resting)|r"
+            end
             GameTooltip:AddDoubleLine("Status:", hostStatus, 0.8, 0.8, 0.8, 1, 1, 1)
             local autoInvStr = lp.autoInvite and "|cff44ffffON|r" or "|cff888888OFF|r"
             GameTooltip:AddDoubleLine("Auto-Invite:", autoInvStr, 0.8, 0.8, 0.8, 1, 1, 1)
