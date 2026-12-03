@@ -405,17 +405,17 @@ local function HandleSlashCommand(msg)
         end
     else
         ns:Print("Commands:")
-        ns:Print("  /mt              - Toggle MageTunnel window")
-        ns:Print("  /mt host         - Toggle Offer Myself as Host")
-        ns:Print("  /mt autoinvite   - Toggle Auto-Invite while hosting")
-        ns:Print("  /mt ping         - Refresh online users and requests")
-        ns:Print("  /mt status       - Show network and local status")
-        ns:Print("  /mt reset        - Reset window position")
+        ns:Print("  /magetunnel (or /mtunnel)            - Toggle MageTunnel window")
+        ns:Print("  /magetunnel host                     - Toggle Offer Myself as Host")
+        ns:Print("  /magetunnel autoinvite               - Toggle Auto-Invite while hosting")
+        ns:Print("  /magetunnel ping                     - Refresh online users and requests")
+        ns:Print("  /magetunnel status                   - Show network and local status")
+        ns:Print("  /magetunnel reset                    - Reset window position")
     end
 end
 
-SLASH_MAGETUNNEL1 = "/mt"
-SLASH_MAGETUNNEL2 = "/magetunnel"
+SLASH_MAGETUNNEL1 = "/magetunnel"
+SLASH_MAGETUNNEL2 = "/mtunnel"
 SlashCmdList["MAGETUNNEL"] = HandleSlashCommand
 
 -------------------------------------------------------------------------------
@@ -497,7 +497,10 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
         local roleHint = ns.isMage
             and "Mage mode (can request & cast teleports, or host)"
             or "Host mode (all classes can host; teleporting is Mage-only)"
-        ns:Print("v" .. ns.VERSION .. " loaded — " .. roleHint .. ". Type |cff3fc7eb/mt|r to open.")
+        ns:Print(
+            "v" .. ns.VERSION .. " loaded — " .. roleHint
+                .. ". Type |cff3fc7eb/magetunnel|r or |cff3fc7eb/mtunnel|r to open."
+        )
     elseif event == "PLAYER_ENTERING_WORLD" then
         if ns.State then
             ns.State:RefreshLocalPlayer()

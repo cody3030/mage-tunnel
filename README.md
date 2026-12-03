@@ -53,12 +53,12 @@ MageTunnel/
 
 | Command | Action |
 | --- | --- |
-| `/mt` or `/magetunnel` | Toggle the MageTunnel window |
-| `/mt host` | Toggle **Offer Myself as Host** |
-| `/mt autoinvite` | Toggle **Auto-Invite** while hosting |
-| `/mt ping` | Broadcast a `WHO` ping to refresh online users and requests |
-| `/mt status` | Print channel, role, resting, and network counts to chat |
-| `/mt reset` | Reset main window size and position |
+| `/magetunnel` or `/mtunnel` | Toggle the MageTunnel window |
+| `/mtunnel host` | Toggle **Offer Myself as Host** |
+| `/mtunnel autoinvite` | Toggle **Auto-Invite** while hosting |
+| `/mtunnel ping` | Broadcast a `WHO` ping to refresh online users and requests |
+| `/mtunnel status` | Print channel, role, resting, and network counts to chat |
+| `/mtunnel reset` | Reset main window size and position |
 
 ## CI, Linting & Automated Local Testing
 
@@ -90,13 +90,13 @@ lua tests/run_tests.lua
 Test with **Character A (Mage, with Scroll of Liminal Passage ID `213548` in bags)** and **Character B (Non-Mage, e.g., Warrior/Priest/alt)** both logged in with MageTunnel installed:
 
 1. **Class Lock Verification (Character B — Non-Mage):**
-   - Open `/mt`. Confirm title bar shows `[Host Mode]`.
+   - Open `/mtunnel`. Confirm title bar shows `[Host Mode]`.
    - Confirm header scroll button is locked (`Scroll: Mage Only`) with explanatory tooltip on hover.
    - Confirm Tab 1 **Request Port** buttons are locked (`Mage Only`) with tooltip, while **Whisper** works.
    - Confirm Tab 2 request composer inputs and **Post Request** button are locked (`Mage Only`), while **Offer Port & Invite** on Mage requests is enabled.
 2. **Discovery & Resting Status:**
    - Move Character B into an inn or city (`[Resting]`), enable **Offer Myself as Host**, and enter a host note (e.g., `"Free port"`).
-   - On Character A (Mage), open `/mt` (or click **Ping Network**) and verify Character B appears in Tab 1 with status `Ready / Resting` and the host note.
+   - On Character A (Mage), open `/mtunnel` (or click **Ping Network**) and verify Character B appears in Tab 1 with status `Ready / Resting` and the host note.
    - Step Character B outside the inn; verify status flips to `Host (Not Resting)` and warning text appears. Return inside the inn.
 3. **Manual Request & Invite Flow:**
    - With Character B's **Auto-Invite** OFF, click **Request Port** on Character B from Character A (Mage).

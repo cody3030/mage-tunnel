@@ -390,11 +390,14 @@ test("Minimap clicks and slash commands toggle window and Host Mode", function()
     ns.Minimap.button:SimulateClick("RightButton")
     assertTrue(ns.State.localPlayer.isHosting, "Right-click enables Host Mode")
 
+    assertEq(client.env.SLASH_MAGETUNNEL1, "/magetunnel", "Primary slash command")
+    assertEq(client.env.SLASH_MAGETUNNEL2, "/mtunnel", "Short slash command avoids built-in /mt")
+
     client.env.SlashCmdList["MAGETUNNEL"]("host")
-    assertFalse(ns.State.localPlayer.isHosting, "/mt host toggles Host Mode off")
+    assertFalse(ns.State.localPlayer.isHosting, "/mtunnel host toggles Host Mode off")
 
     client.env.SlashCmdList["MAGETUNNEL"]("autoinvite")
-    assertTrue(ns.State.localPlayer.autoInvite, "/mt autoinvite toggles Auto-Invite on")
+    assertTrue(ns.State.localPlayer.autoInvite, "/mtunnel autoinvite toggles Auto-Invite on")
 end)
 
 print(string.format("\nSummary: %d passed, %d failed.", passed, failed))
