@@ -1,0 +1,10 @@
+package-as: MageTunnel
+
+ignore:
+  - .github
+  - .gitignore
+  - .luacheckrc
+  - .pkgmeta
+  - stylua.toml
+  - tests
+  - README.md

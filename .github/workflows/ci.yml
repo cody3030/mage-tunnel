@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    name: Lint, Syntax & Unit Tests (Lua 5.1 / LuaJIT)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Lua 5.1, LuaJIT, and Luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 luajit lua-check
+          lua5.1 -v
+          luajit -v
+          luacheck --version
+
+      - name: Validate MageTunnel.toc manifest
+        run: |
+          set -euo pipefail
+          for header in "## Interface:" "## Title:" "## Version:"; do
+            if ! grep -q "^${header}" MageTunnel.toc; then
+              echo "ERROR: Missing required TOC header: ${header}"
+              exit 1
+            fi
+          done
+
+          while IFS= read -r line; do
+            clean="$(echo "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+            [ -z "$clean" ] && continue
+            case "$clean" in
+              \#*) continue ;;
+            esac
+            if [[ "$clean" == tests/* ]]; then
+              echo "ERROR: Test file must not be listed in MageTunnel.toc: ${clean}"
+              exit 1
+            fi
+            if [ ! -f "$clean" ]; then
+              echo "ERROR: File listed in MageTunnel.toc does not exist: ${clean}"
+              exit 1
+            fi
+            echo "TOC OK: ${clean}"
+          done < MageTunnel.toc
+
+      - name: Lua 5.1 syntax & bytecode check
+        run: |
+          set -euo pipefail
+          for f in Core.lua State.lua Comms.lua UI.lua Minimap.lua tests/*.lua; do
+            luac5.1 -p "$f"
+            luajit -bl "$f" > /dev/null
+            echo "Syntax OK: $f"
+          done
+
+      - name: Lint with Luacheck
+        run: luacheck --config .luacheckrc .
+
+      - name: Run automated unit tests (LuaJIT / Lua 5.1)
+        run: luajit tests/run_tests.lua
+
+      - name: Run automated unit tests (Lua 5.1)
+        run: lua5.1 tests/run_tests.lua

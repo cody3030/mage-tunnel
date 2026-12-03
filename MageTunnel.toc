@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: |cff3fc7ebMage|r|cffffffffTunnel|r
+## Notes: Peer-to-peer Scroll of Liminal Passage teleport network for WoW Forever. All classes can host; Mages can request and cast teleports.
+## Author: MageTunnel Contributors
+## Version: 1.0.0
+## SavedVariables: MageTunnelDB
+
+# Note: Verify your WoW Forever client Interface number in-game with:
+#   /run print((select(4, GetBuildInfo())))
+# and update the "## Interface:" line above if a newer patch has been released.
+
+Core.lua
+State.lua
+Comms.lua
+UI.lua
+Minimap.lua
