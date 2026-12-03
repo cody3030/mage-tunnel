@@ -1,7 +1,7 @@
 ## Interface: 16001
-## Title: |cff3fc7ebMage|r|cffffffffTunnel|r
+## Title: MageTunnel
 ## Notes: Peer-to-peer Scroll of Liminal Passage teleport network for WoW Forever. All classes can host; Mages can request and cast teleports.
-## Author: MageTunnel Contributors
+## Author: Cody Watson
 ## Version: 1.0.0
 ## SavedVariables: MageTunnelDB
 
