@@ -1,0 +1,52 @@
+name: Package & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Build MageTunnel.zip Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Lua tooling & run verification checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 luajit lua-check zip unzip
+          luacheck --config .luacheckrc .
+          luajit tests/run_tests.lua
+          lua5.1 tests/run_tests.lua
+
+      - name: Stage top-level MageTunnel folder and build zip
+        run: |
+          set -euo pipefail
+          rm -rf dist MageTunnel.zip
+          mkdir -p dist/MageTunnel
+          cp MageTunnel.toc Core.lua State.lua Comms.lua UI.lua Minimap.lua README.md dist/MageTunnel/
+          (cd dist && zip -r ../MageTunnel.zip MageTunnel)
+          unzip -l MageTunnel.zip
+
+      - name: Upload MageTunnel.zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MageTunnel
+          path: MageTunnel.zip
+
+      - name: Create GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" MageTunnel.zip \
+            --title "MageTunnel ${TAG}" \
+            --generate-notes
