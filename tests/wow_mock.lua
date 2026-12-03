@@ -195,7 +195,7 @@ function MockWoW.new(opts)
         isGroupLeader = (opts.isGroupLeader ~= nil) and opts.isGroupLeader or true,
         partyUnits = opts.partyUnits or {},
         auras = opts.auras or {},
-        channels = {},
+        channels = opts.channels or { General = 1, Trade = 2, LocalDefense = 3 },
         hiddenChannels = {},
         registeredPrefixes = {},
         sentMessages = {},
@@ -306,12 +306,37 @@ function MockWoW.new(opts)
 
     env.JoinTemporaryChannel = function(chanName)
         if not state.channels[chanName] then
-            state.channels[chanName] = 4
+            local used = {}
+            for _, id in pairs(state.channels) do
+                used[id] = true
+            end
+            for slot = 1, 10 do
+                if not used[slot] then
+                    state.channels[chanName] = slot
+                    break
+                end
+            end
         end
     end
 
     env.GetChannelName = function(chanName)
         return state.channels[chanName] or 0, chanName
+    end
+
+    env.GetChannelList = function()
+        local ordered = {}
+        for name, id in pairs(state.channels) do
+            table.insert(ordered, { id = id, name = name })
+        end
+        table.sort(ordered, function(a, b) return a.id < b.id end)
+        local flat = {}
+        for i = 1, #ordered do
+            table.insert(flat, ordered[i].id)
+            table.insert(flat, ordered[i].name)
+            table.insert(flat, false)
+        end
+        local unpackFn = _G.unpack or rawget(table, "unpack")
+        return unpackFn(flat)
     end
 
     env.C_Item = {
@@ -384,6 +409,22 @@ function MockWoW.new(opts)
             state.registeredPrefixes[prefix] = true
             return true
         end,
+        SwapChatChannelsByChannelIndex = function(idxA, idxB)
+            local nameA, nameB = nil, nil
+            for name, id in pairs(state.channels) do
+                if id == idxA then
+                    nameA = name
+                elseif id == idxB then
+                    nameB = name
+                end
+            end
+            if nameA then
+                state.channels[nameA] = idxB
+            end
+            if nameB then
+                state.channels[nameB] = idxA
+            end
+        end,
         SendAddonMessage = function(prefix, payload, chatType, target)
             assert(#payload <= 255, "Addon message exceeded 255 bytes: " .. tostring(#payload))
             table.insert(state.sentMessages, {
@@ -416,7 +457,7 @@ function MockWoW.new(opts)
         end
     end
 
-    function instance:loadAddon(addonDir)
+    function instance:loadAddon(addonDir, loadOpts)
         addonDir = addonDir or "."
         local ns = {}
         local files = { "Core.lua", "State.lua", "Comms.lua", "UI.lua", "Minimap.lua" }
@@ -428,6 +469,9 @@ function MockWoW.new(opts)
         self:fireEvent("ADDON_LOADED", "MageTunnel")
         self:fireEvent("PLAYER_LOGIN")
         self:fireEvent("PLAYER_ENTERING_WORLD")
+        if not (loadOpts and loadOpts.skipInitialDelay) then
+            self:advanceTime(6.5)
+        end
         return ns
     end
 

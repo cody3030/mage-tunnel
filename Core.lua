@@ -25,6 +25,7 @@ ns.PEER_TIMEOUT_SECONDS = 120
 ns.REQUEST_TIMEOUT_SECONDS = 300
 ns.INCOMING_TIMEOUT_SECONDS = 90
 ns.HEARTBEAT_INTERVAL_SECONDS = 40
+ns.CHANNEL_JOIN_DELAY_SECONDS = 6.0
 
 -- Default SavedVariables schema
 ns.DEFAULTS = {
@@ -520,7 +521,8 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             ns.State:RefreshLocalPlayer()
         end
         if ns.Comms then
-            ns.Comms:JoinNetworkChannel()
+            -- Defer channel join so WoW finishes joining General/Trade/existing channels first
+            ns.Comms:ScheduleChannelJoin(ns.CHANNEL_JOIN_DELAY_SECONDS)
         end
         if ns.UI then
             ns.UI:RefreshAll()
@@ -540,8 +542,12 @@ eventFrame:SetScript("OnEvent", function(_, event, ...)
             ns.State:RefreshLocalPlayer()
         end
         if ns.Comms then
-            ns.Comms:EnsureChannelJoined()
-            ns.Comms:BroadcastHeartbeat(false)
+            if ns.Comms:GetChannelId() > 0 then
+                ns.Comms:EnsureChannelJoined()
+                ns.Comms:BroadcastHeartbeat(false)
+            else
+                ns.Comms:ScheduleChannelJoin(ns.CHANNEL_JOIN_DELAY_SECONDS)
+            end
         end
         ns:Fire("STATE_CHANGED")
     elseif event == "PLAYER_UPDATE_RESTING"

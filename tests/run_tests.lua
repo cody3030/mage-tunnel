@@ -468,6 +468,58 @@ test("Cozy Sleeping Bag aura 1331671 is excluded from Scroll rest while Well-Res
     )
 end)
 
+-------------------------------------------------------------------------------
+-- 9. Channel Ordering (Never Steals Channel #1; Moves After Existing Channels)
+-------------------------------------------------------------------------------
+test("Deferred channel join waits for General/Trade/LFG and claims next higher slot", function()
+    local client = MockWoW.new({
+        name = "Velen",
+        classToken = "PRIEST",
+        channels = {}, -- Simulate login before default channels have loaded
+    })
+    local ns = client:loadAddon(".", { skipInitialDelay = true })
+
+    -- Immediately after PLAYER_LOGIN, MageTunnel has NOT claimed slot #1
+    assertEq(ns.Comms:GetChannelId(), 0, "Does not steal channel #1 during login")
+
+    -- Server populates standard channels at t=2s
+    client:advanceTime(2.0)
+    client.state.channels = {
+        General = 1,
+        Trade = 2,
+        LocalDefense = 3,
+        LookingForGroup = 4,
+    }
+    client:fireEvent("CHANNEL_UI_UPDATE")
+    assertEq(ns.Comms:GetChannelId(), 0, "Still waiting for settle timer")
+
+    -- Settle timer finishes -> MageTunnel joins at #5 (strictly after existing channels)
+    client:advanceTime(4.5)
+    assertEq(ns.Comms:GetChannelId(), 5, "MageTunnel joined at slot #5 after existing channels")
+    assertEq(client.state.channels.General, 1, "General stays #1")
+    assertEq(client.state.channels.Trade, 2, "Trade stays #2")
+end)
+
+test("If MageTunnel starts in slot #1, MoveChannelToBottom bubbles it past existing channels", function()
+    local client = MockWoW.new({
+        name = "Velen",
+        classToken = "PRIEST",
+        channels = {
+            MageTunnel = 1,
+            General = 2,
+            Trade = 3,
+            LookingForGroup = 4,
+        },
+    })
+    local ns = client:loadAddon(".")
+
+    -- MageTunnel bubbled to #4 while preserving General (#1), Trade (#2), LFG (#3)
+    assertEq(ns.Comms:GetChannelId(), 4, "MageTunnel moved to highest channel slot #4")
+    assertEq(client.state.channels.General, 1, "General shifted cleanly to #1")
+    assertEq(client.state.channels.Trade, 2, "Trade shifted cleanly to #2")
+    assertEq(client.state.channels.LookingForGroup, 3, "LookingForGroup shifted cleanly to #3")
+end)
+
 print(string.format("\nSummary: %d passed, %d failed.", passed, failed))
 if failed > 0 then
     os.exit(1)

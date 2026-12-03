@@ -1,6 +1,7 @@
 -- luacheck: no self
--- luacheck: read globals ChatFrame_AddChannel ChatFrame_RemoveChannel DEFAULT_CHAT_FRAME
--- luacheck: read globals GetChannelName GetTime JoinChannelByName JoinTemporaryChannel time
+-- luacheck: read globals C_ChatInfo ChatFrame_AddChannel ChatFrame_RemoveChannel DEFAULT_CHAT_FRAME
+-- luacheck: read globals GetChannelList GetChannelName GetTime JoinChannelByName
+-- luacheck: read globals JoinTemporaryChannel SwapChatChannelByLocalID time
 
 local _, ns = ...
 local Compat = ns.Compat
@@ -15,8 +16,10 @@ Comms.whisperQueue = {}
 Comms.broadcastCooldown = 0
 Comms.whisperCooldown = 0
 Comms.pendingWhoReplyTimer = nil
+Comms.deferredJoinTimer = nil
 Comms.joinRetryTimer = nil
 Comms.joinRetries = 0
+Comms.hasRepositionedChannel = false
 Comms.lastAutoInvite = nil -- Tracks recent auto-invite attempt for ADDON_ACTION_BLOCKED fallback
 
 local MAX_PAYLOAD_BYTES = 240
@@ -57,8 +60,85 @@ function Comms:ApplyChannelVisibility()
     end
 end
 
+local function GetHighestOtherChannelId()
+    if not GetChannelList then
+        return 0
+    end
+    local values = { GetChannelList() }
+    local maxId = 0
+    local targetLower = string.lower(ns.CHANNEL_NAME)
+    local i = 1
+    while i <= #values do
+        if type(values[i]) == "number" and type(values[i + 1]) == "string" then
+            local id = values[i]
+            local name = values[i + 1]
+            if string.lower(name) ~= targetLower and id > maxId then
+                maxId = id
+            end
+            -- Modern WoW returns (id, name, disabled); older clients return (id, name)
+            if type(values[i + 2]) == "boolean" then
+                i = i + 3
+            else
+                i = i + 2
+            end
+        else
+            i = i + 1
+        end
+    end
+    return maxId
+end
+
+local function SwapChannelSlots(idxA, idxB)
+    if C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex then
+        return pcall(C_ChatInfo.SwapChatChannelsByChannelIndex, idxA, idxB)
+    elseif SwapChatChannelByLocalID then
+        return pcall(SwapChatChannelByLocalID, idxA, idxB)
+    end
+    return false
+end
+
+-- Bubbles MageTunnel below all existing channels while preserving the relative order
+-- of the player's own channels (General, Trade, LocalDefense, custom channels, etc.).
+function Comms:MoveChannelToBottom()
+    local currentId = self:GetChannelId()
+    local highestOther = GetHighestOtherChannelId()
+    if currentId <= 0 or highestOther <= 0 or currentId > highestOther then
+        return false
+    end
+
+    local moved = false
+    for _ = 1, 10 do
+        currentId = self:GetChannelId()
+        highestOther = GetHighestOtherChannelId()
+        if currentId <= 0 or currentId >= highestOther then
+            break
+        end
+        local ok = SwapChannelSlots(currentId, currentId + 1)
+        if not ok then
+            break
+        end
+        local nextId = self:GetChannelId()
+        if nextId == currentId then
+            -- Client did not move the slot; avoid spinning
+            break
+        end
+        moved = true
+    end
+    self:GetChannelId()
+    return moved
+end
+
+function Comms:ScheduleChannelJoin(delaySeconds)
+    local delay = delaySeconds or ns.CHANNEL_JOIN_DELAY_SECONDS or 6.0
+    if not self.deferredJoinTimer or delay > self.deferredJoinTimer then
+        self.deferredJoinTimer = delay
+    end
+end
+
 function Comms:JoinNetworkChannel()
+    self.deferredJoinTimer = nil
     local existingId = self:GetChannelId()
+
     if existingId == 0 then
         if JoinTemporaryChannel then
             pcall(JoinTemporaryChannel, ns.CHANNEL_NAME)
@@ -68,6 +148,10 @@ function Comms:JoinNetworkChannel()
     end
 
     self:GetChannelId()
+    if self.channelId > 0 and not self.hasRepositionedChannel then
+        self.hasRepositionedChannel = true
+        self:MoveChannelToBottom()
+    end
     self:ApplyChannelVisibility()
 
     if self.channelId > 0 then
@@ -83,7 +167,9 @@ end
 
 function Comms:EnsureChannelJoined()
     if self:GetChannelId() == 0 then
-        self:JoinNetworkChannel()
+        if not self.deferredJoinTimer then
+            self:JoinNetworkChannel()
+        end
     else
         self:ApplyChannelVisibility()
     end
@@ -93,6 +179,13 @@ function Comms:OnChannelUpdate()
     local prevId = self.channelId
     local newId = self:GetChannelId()
     if newId > 0 then
+        if not self.hasRepositionedChannel then
+            local highestOther = GetHighestOtherChannelId()
+            if highestOther > 0 and newId < highestOther then
+                self.hasRepositionedChannel = true
+                self:MoveChannelToBottom()
+            end
+        end
         self:ApplyChannelVisibility()
         if prevId == 0 then
             self:SendWho()
@@ -187,6 +280,15 @@ function Comms:EnqueueWhisper(target, payload)
 end
 
 function Comms:ProcessQueue(elapsed)
+    -- Deferred login channel join so default channels (General, Trade, etc.) claim slots first
+    if self.deferredJoinTimer then
+        self.deferredJoinTimer = self.deferredJoinTimer - elapsed
+        if self.deferredJoinTimer <= 0 then
+            self.deferredJoinTimer = nil
+            self:JoinNetworkChannel()
+        end
+    end
+
     -- Retry channel join if login hadn't finished initializing chat channels
     if self.joinRetryTimer then
         self.joinRetryTimer = self.joinRetryTimer - elapsed

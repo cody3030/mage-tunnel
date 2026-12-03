@@ -1090,6 +1090,7 @@ function UI:BuildSettingsTab()
     rejoinBtn:SetPoint("TOPLEFT", minimapCB, "BOTTOMLEFT", 2, -16)
     rejoinBtn:SetScript("OnClick", function()
         if ns.Comms then
+            ns.Comms.hasRepositionedChannel = false
             ns.Comms:JoinNetworkChannel()
             ns:Print("Checked/rejoined channel '" .. ns.CHANNEL_NAME .. "'.")
         end

@@ -44,9 +44,11 @@ read_globals = {
     "GetNormalizedRealmName",
 
     -- Chat & Channel APIs
+    "GetChannelList",
     "GetChannelName",
     "JoinTemporaryChannel",
     "JoinChannelByName",
+    "SwapChatChannelByLocalID",
     "ChatFrame_OpenChat",
     "ChatFrame_RemoveChannel",
     "ChatFrame_AddChannel",
